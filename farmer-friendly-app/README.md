@@ -10,40 +10,42 @@ A full-stack platform connecting **Farmers**, **Buyers**, and **Admins**:
 
 ---
 
-## 1. Prerequisites
+## Local quick start (no MySQL required)
 
-- Java 17+ and Maven (or use the included `mvnw` if you add one — this project assumes a local Maven install)
-- Node.js 18+ and npm
-- MySQL 8+ running locally
-
-## 2. Database setup
-
-The backend will auto-create the schema/tables on startup (`spring.jpa.hibernate.ddl-auto=update`), but the **database itself** needs to exist (or rely on `createDatabaseIfNotExist=true` in the JDBC URL, already set).
-
-Just make sure MySQL is running and you have a user with access. Default config expects:
-
-```
-host: localhost:3306
-database: farmer_friendly_db   (auto-created)
-username: root
-password: root
-```
-
-Edit `backend/src/main/resources/application.properties` if your MySQL credentials differ:
-
-```properties
-spring.datasource.username=root
-spring.datasource.password=root
-```
-
-## 3. Run the backend
+Use Java 17 or newer, Maven, and Node.js with npm. Start the backend from the repository root:
 
 ```bash
-cd backend
-mvn spring-boot:run
+cd farmer-friendly-app/backend
+mvn spring-boot:run "-Dspring-boot.run.profiles=local"
 ```
 
-The API starts on **http://localhost:8080**.
+In a second terminal, start the frontend from the repository root:
+
+```bash
+cd farmer-friendly-app/frontend
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173**. The backend is at **http://localhost:8080**. This profile binds the backend to loopback, uses an in-memory database, and generates a fresh signing key at startup. Data and active login tokens are lost when the backend stops. Use the default frontend URL (not 127.0.0.1) unless you also set the CORS origin.
+
+Run the backend smoke test with `mvn test` from `farmer-friendly-app/backend`.
+
+## Optional: persist data with MySQL
+
+Set up MySQL 8, create a `farmer_friendly_db` database, and create a dedicated database user with privileges on that database. Hibernate creates the application tables; the application does not create the database itself.
+
+Set these environment variables in the shell before starting the backend. Set secrets in your environment or secret manager, not in Git:
+
+| Variable | Value |
+|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3306/farmer_friendly_db` (default) |
+| `FARMER_DB_USERNAME` | Your dedicated MySQL username |
+| `FARMER_DB_PASSWORD` | Your dedicated MySQL user's password |
+| `FARMER_JWT_SECRET` | A randomly generated signing secret at least 32 bytes long |
+| `APP_CORS_ALLOWED_ORIGIN` | Frontend origin; defaults to `http://localhost:5173` |
+
+From `farmer-friendly-app/backend`, run `mvn spring-boot:run` without the local profile. For a different backend URL, set the frontend's `VITE_API_URL` before starting Vite or building, including its `/api` suffix.
 
 ### Creating the first Admin account
 
@@ -55,17 +57,7 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'your-admin-email@example.com';
 
 Log out and back in afterward so a fresh JWT is issued with the ADMIN role.
 
-## 4. Run the frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The app starts on **http://localhost:5173** and talks to the backend at `http://localhost:8080/api` (see `src/api/axios.js`).
-
-## 5. Project structure
+## Project structure
 
 ```
 farmer-friendly-app/
@@ -89,7 +81,7 @@ farmer-friendly-app/
                                      FarmerOrders, MyOrders, Advisory, AdminPanel
 ```
 
-## 6. API overview
+## API overview
 
 | Area       | Endpoint                                   | Access             |
 |------------|---------------------------------------------|--------------------|
@@ -106,9 +98,9 @@ farmer-friendly-app/
 
 All authenticated requests need `Authorization: Bearer <token>` — handled automatically by the frontend's axios interceptor once logged in.
 
-## 7. Notes & next steps
+## Notes & next steps
 
-- Passwords are hashed with BCrypt; JWTs are signed with HS256 (change `app.jwt.secret` in `application.properties` before any real deployment).
+- Passwords are hashed with BCrypt; JWTs are signed with HS256 (the MySQL setup requires a supplied `FARMER_JWT_SECRET`).
 - Product images are just URLs for now (`imageUrl` field) — swap in real file upload/storage (e.g. S3) if needed.
 - Weather/advisory content here is admin-authored; wiring in a live weather API (e.g. OpenWeatherMap) is a natural next step for the advisory feed.
 - Order flow is simple (PENDING → CONFIRMED → SHIPPED → DELIVERED/CANCELLED) with no payments integration — add a payment gateway if this needs to handle real transactions.
